@@ -1,96 +1,54 @@
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import requests
 
 app = Flask(__name__)
 CORS(app)
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "qwen2.5:0.5b"
-
 @app.route("/")
 def home():
-    return "AI Portfolio Chatbot is Running!"
+    return "Anjali Portfolio Chatbot is Running!"
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-
     data = request.get_json(silent=True) or {}
-    user_message = data.get("message", "").strip()
+    message = data.get("message", "").lower().strip()
 
-    if not user_message:
+    if not message:
         return jsonify({"reply": "Please enter a message."}), 400
 
-    prompt = f"""
-You are Anjali's professional portfolio assistant.
+    if any(word in message for word in ["hello", "hi", "hey"]):
+        reply = "Hello! Welcome to Anjali's portfolio. How can I help you?"
 
-About Anjali:
-- She is pursuing B.Tech in Computer Science Engineering.
-- College: RP Inderprastha Institute of Technology.
-- Expected graduation: 2027.
-- Skills: HTML, CSS, JavaScript, Python, Flask and SQL.
-- Projects: Food Ordering App and Personal Portfolio Website.
-- She has networking internship experience.
+    elif "project" in message:
+        reply = "Anjali has worked on a Food Ordering App and a Personal Portfolio Website."
 
-Your responsibilities:
-- Answer questions about Anjali's skills, education and projects.
-- Help visitors interested in hiring or collaborating.
-- Help clients discuss website development requirements.
-- Ask what type of website they need.
-- Be friendly, professional and simple.
-- Never invent prices, contact details or experience.
-- If you don't know something, say so honestly.
+    elif any(word in message for word in ["skill", "technology"]):
+        reply = "Anjali's skills include HTML, CSS, JavaScript, Python, Flask and SQL."
 
-Visitor's message:
-{user_message}
+    elif any(word in message for word in ["education", "college", "degree", "study"]):
+        reply = "Anjali is pursuing B.Tech in Computer Science Engineering at RP Inderprastha Institute of Technology. Expected graduation: 2027."
 
-Your response:
-"""
+    elif any(word in message for word in ["hire", "job", "freelance", "work"]):
+        reply = "Thank you for your interest! Anjali would love to discuss professional opportunities. Please use the Contact section of her portfolio."
 
-    try:
-        response = requests.post(
-    OLLAMA_URL,
-    json={
-        "model": MODEL,
-        "prompt": prompt,
-        "stream": False,
-        "keep_alive": "10m",
-        "options": {
-            "num_predict": 100,
-            "temperature": 0.3,
-            "num_ctx": 1024
-        }
-    },
-    timeout=60
-)
+    elif any(word in message for word in ["website", "business", "restaurant", "portfolio"]):
+        reply = "Anjali can discuss website development using HTML, CSS, JavaScript, Python and Flask. What type of website do you need?"
 
-        response.raise_for_status()
+    elif "contact" in message:
+        reply = "Please visit the Contact section of Anjali's portfolio to get in touch."
 
-        result = response.json()
-        reply = result.get("response", "").strip()
+    elif "experience" in message:
+        reply = "Anjali has networking internship experience and practical project development experience."
 
-        return jsonify({
-            "reply": reply or "Sorry, please try again."
-        })
+    else:
+        reply = "I can help you learn about Anjali's skills, education, projects and website development services. What would you like to know?"
 
-    except requests.exceptions.ConnectionError:
-        return jsonify({
-            "reply": "Ollama is not running. Please start Ollama."
-        }), 503
-
-    except requests.exceptions.Timeout:
-        return jsonify({
-            "reply": "AI is taking too long. Please try again."
-        }), 504
-
-    except requests.exceptions.RequestException as error:
-        print("Ollama error:", error)
-        return jsonify({
-            "reply": "Something went wrong with the AI server."
-        }), 500
-
+    return jsonify({"reply": reply})
 
 if __name__ == "__main__":
     import os
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
