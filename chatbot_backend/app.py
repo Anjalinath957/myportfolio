@@ -1,54 +1,130 @@
 
+import os
+import requests
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
 
+API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+MODEL = "qwen/qwen3.6-flash"
+
+SYSTEM_PROMPT = """
+You are the intelligent AI assistant for Anjali's developer portfolio.
+
+About Anjali:
+- Pursuing B.Tech in Computer Science Engineering.
+- College: RP Inderprastha Institute of Technology.
+- Skills: HTML, CSS, JavaScript, Python, Flask and SQL.
+- Projects: Food Ordering App and Personal Portfolio Website.
+- Networking internship experience.
+- Interested in web development and freelancing.
+
+Instructions:
+1. Answer naturally and intelligently.
+2. Understand the actual question.
+3. Be friendly and professional.
+4. Keep answers simple and useful.
+5. Do not invent personal information.
+6. If you don't know something about Anjali, say so.
+"""
+
 @app.route("/")
 def home():
-    return "Anjali Portfolio Chatbot is Running!"
+    return "Anjali Qwen AI Chatbot Backend is Running!"
+
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    data = request.get_json(silent=True) or {}
-    message = data.get("message", "").lower().strip()
 
-    if not message:
-        return jsonify({"reply": "Please enter a message."}), 400
+    try:
+        if not API_KEY:
+            return jsonify({
+                "reply": "API key is missing on the backend."
+            }), 500
 
-    if any(word in message for word in ["hello", "hi", "hey"]):
-        reply = "Hello! Welcome to Anjali's portfolio. How can I help you?"
+        data = request.get_json(silent=True) or {}
 
-    elif "project" in message:
-        reply = "Anjali has worked on a Food Ordering App and a Personal Portfolio Website."
+        user_message = data.get("message", "").strip()
 
-    elif any(word in message for word in ["skill", "technology"]):
-        reply = "Anjali's skills include HTML, CSS, JavaScript, Python, Flask and SQL."
+        if not user_message:
+            return jsonify({
+                "reply": "Please enter a message."
+            }), 400
 
-    elif any(word in message for word in ["education", "college", "degree", "study"]):
-        reply = "Anjali is pursuing B.Tech in Computer Science Engineering at RP Inderprastha Institute of Technology. Expected graduation: 2027."
+        headers = {
+            "Authorization": f"Bearer {API_KEY}",
+            "Content-Type": "application/json"
+        }
 
-    elif any(word in message for word in ["hire", "job", "freelance", "work"]):
-        reply = "Thank you for your interest! Anjali would love to discuss professional opportunities. Please use the Contact section of her portfolio."
+        payload = {
+            "model": MODEL,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": SYSTEM_PROMPT
+                },
+                {
+                    "role": "user",
+                    "content": user_message
+                }
+            ],
+            "temperature": 0.7,
+            "max_tokens": 400
+        }
 
-    elif any(word in message for word in ["website", "business", "restaurant", "portfolio"]):
-        reply = "Anjali can discuss website development using HTML, CSS, JavaScript, Python and Flask. What type of website do you need?"
+        response = requests.post(
+            API_URL,
+            headers=headers,
+            json=payload,
+            timeout=90
+        )
 
-    elif "contact" in message:
-        reply = "Please visit the Contact section of Anjali's portfolio to get in touch."
+        response.raise_for_status()
 
-    elif "experience" in message:
-        reply = "Anjali has networking internship experience and practical project development experience."
+        result = response.json()
 
-    else:
-        reply = "I can help you learn about Anjali's skills, education, projects and website development services. What would you like to know?"
+        ai_reply = result["choices"][0]["message"]["content"]
 
-    return jsonify({"reply": reply})
+        return jsonify({
+            "reply": ai_reply
+        })
+
+    except requests.exceptions.Timeout:
+        return jsonify({
+            "reply": "AI is taking too long. Please try again."
+        }), 504
+
+    except requests.exceptions.HTTPError as e:
+        print("OpenRouter HTTP Error:", e)
+        print("Response:", response.text)
+
+        return jsonify({
+            "reply": "AI service error. Check your API key, model and account credits."
+        }), 502
+
+    except requests.exceptions.RequestException as e:
+        print("Connection Error:", e)
+
+        return jsonify({
+            "reply": "Unable to connect to the AI service."
+        }), 503
+
+    except Exception as e:
+        print("Unexpected Error:", e)
+
+        return jsonify({
+            "reply": "Something went wrong. Please try again."
+        }), 500
+
 
 if __name__ == "__main__":
-    import os
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000))
-    )
+    app.run(debug=True, port=5000)
