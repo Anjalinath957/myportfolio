@@ -53,3 +53,91 @@ function typeEffect() {
 }
 
 typeEffect();
+
+// ==============================
+// AI CHATBOT JAVASCRIPT
+// ==============================
+
+// Get HTML elements
+
+
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const toggle = document.getElementById("chatbot-toggle");
+    const box = document.getElementById("chatbot-box");
+    const close = document.getElementById("chatbot-close");
+    const send = document.getElementById("send-message");
+    const input = document.getElementById("user-message");
+    const messages = document.getElementById("chatbot-messages");
+
+    toggle.addEventListener("click", () => {
+        box.classList.add("active");
+    });
+
+    close.addEventListener("click", () => {
+        box.classList.remove("active");
+    });
+
+    async function sendMessage() {
+
+        const message = input.value.trim();
+
+        if (!message) return;
+
+        const userMsg = document.createElement("div");
+        userMsg.className = "user-message";
+        userMsg.textContent = message;
+        messages.appendChild(userMsg);
+
+        input.value = "";
+
+        const loading = document.createElement("div");
+        loading.className = "bot-message";
+        loading.textContent = "Please wait...";
+        messages.appendChild(loading);
+
+        try {
+
+            const response = await fetch(
+                "http://127.0.0.1:5000/api/chat",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        message: message
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.reply || "Server error");
+            }
+
+            loading.textContent = data.reply;
+
+        } catch (error) {
+
+            console.error("Chatbot connection error:", error);
+
+            loading.textContent =
+                "Unable to connect. Please check the backend.";
+
+        }
+
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    send.addEventListener("click", sendMessage);
+
+    input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+            sendMessage();
+        }
+    });
+
+});
